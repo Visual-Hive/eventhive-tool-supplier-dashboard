@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{config.companyName}} — Supplier Response Dashboard</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f1f5f9;color:#1e293b;font-size:14px;line-height:1.5}
+:root{--primary:{{config.primaryColor}}}
+
+.app-header{background:var(--primary,#2563eb);color:white;padding:.625rem 1.25rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;position:sticky;top:0;z-index:50;flex-wrap:wrap}
+.header-left{display:flex;align-items:center;gap:.75rem}
+.header-logo{height:28px;border-radius:4px}
+.header-company{font-size:.95rem;font-weight:700}
+.header-meta{font-size:.72rem;opacity:.85}
+.header-actions{display:flex;gap:.4rem;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:.3rem;padding:.4rem .8rem;border-radius:6px;font-size:.78rem;font-weight:600;border:none;cursor:pointer;font-family:inherit;transition:opacity .12s,transform .1s;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--primary,#2563eb);color:white}.btn-primary:hover{opacity:.88}
+.btn-secondary{background:white;color:#374151;border:1px solid #d1d5db}.btn-secondary:hover{background:#f9fafb}
+.btn-ghost{background:transparent;color:rgba(255,255,255,.8)}.btn-ghost:hover{background:rgba(255,255,255,.12)}
+.btn-white{background:white;color:var(--primary,#2563eb)}.btn-white:hover{background:#f0f9ff}
+.btn-sm{padding:.3rem .6rem;font-size:.72rem}
+.container{max-width:1100px;margin:0 auto;padding:1.25rem 1rem}
+
+/* Stats bar */
+.stats-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.625rem;margin-bottom:1rem}
+.stat-card{background:white;border-radius:9px;padding:.75rem;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.07);cursor:pointer;border:2px solid transparent;transition:border-color .15s}
+.stat-card:hover,.stat-card.active{border-color:var(--primary,#2563eb)}
+.stat-value{font-size:1.5rem;font-weight:900;line-height:1}
+.stat-label{font-size:.65rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-top:.3rem}
+.stat-sub{font-size:.68rem;color:#94a3b8;margin-top:.1rem}
+.stat-card.alert-red .stat-value{color:#dc2626}
+.stat-card.alert-amber .stat-value{color:#d97706}
+.stat-card.ok .stat-value{color:#16a34a}
+.stat-card.neutral .stat-value{color:var(--primary,#2563eb)}
+
+/* Filter bar */
+.filter-bar{background:white;border-radius:8px;padding:.6rem .875rem;margin-bottom:.875rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.filter-select{border:1px solid #d1d5db;border-radius:5px;padding:.28rem .45rem;font-size:.75rem;font-family:inherit;color:#374151;background:white}
+.filter-select:focus{outline:none;border-color:var(--primary,#2563eb)}
+.filter-label{font-size:.72rem;font-weight:600;color:#64748b}
+.search-input{border:1px solid #d1d5db;border-radius:5px;padding:.28rem .55rem;font-size:.75rem;font-family:inherit;color:#374151;width:180px}
+.search-input:focus{outline:none;border-color:var(--primary,#2563eb)}
+
+/* Supplier grid */
+.supplier-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:.75rem}
+.supplier-card{background:white;border-radius:9px;box-shadow:0 1px 3px rgba(0,0,0,.07);overflow:hidden;border-left:4px solid #e2e8f0;transition:box-shadow .15s}
+.supplier-card:hover{box-shadow:0 3px 12px rgba(0,0,0,.1)}
+.supplier-card.stage-confirmed{border-left-color:#16a34a}
+.supplier-card.stage-awaiting_reply.amber{border-left-color:#d97706}
+.supplier-card.stage-awaiting_reply.red{border-left-color:#dc2626}
+.supplier-card.stage-replied{border-left-color:#8b5cf6}
+.supplier-card.stage-action_needed{border-left-color:#ef4444}
+.supplier-card.stage-blocked{border-left-color:#dc2626}
+.supplier-card.stage-sent{border-left-color:#3b82f6}
+.supplier-card.stage-done{border-left-color:#059669}
+
+.sc-header{display:flex;align-items:flex-start;justify-content:space-between;padding:.75rem .875rem .5rem;gap:.5rem}
+.sc-name{font-size:.88rem;font-weight:800;color:#1e293b;line-height:1.3}
+.sc-category{font-size:.68rem;font-weight:600;color:#64748b;margin-top:.1rem}
+.stage-badge{font-size:.65rem;font-weight:800;padding:.22rem .5rem;border-radius:4px;white-space:nowrap;flex-shrink:0;text-transform:uppercase;letter-spacing:.04em}
+.stage-badge.draft{background:#f1f5f9;color:#475569}
+.stage-badge.sent{background:#dbeafe;color:#1d4ed8}
+.stage-badge.awaiting_reply{background:#fef3c7;color:#92400e}
+.stage-badge.replied{background:#ede9fe;color:#6d28d9}
+.stage-badge.action_needed{background:#fee2e2;color:#dc2626}
+.stage-badge.confirmed{background:#dcfce7;color:#15803d}
+.stage-badge.blocked{background:#fee2e2;color:#b91c1c}
+.stage-badge.done{background:#f0fdf4;color:#166534}
+
+.sc-body{padding:.25rem .875rem .625rem}
+.sc-contact{font-size:.75rem;color:#475569;display:flex;align-items:center;gap:.3rem;margin-bottom:.35rem}
+.sc-staleness{display:flex;align-items:center;gap:.35rem;font-size:.72rem;font-weight:700;padding:.2rem .5rem;border-radius:4px;margin-bottom:.35rem;width:fit-content}
+.sc-staleness.red{background:#fee2e2;color:#b91c1c}
+.sc-staleness.amber{background:#fef3c7;color:#92400e}
+.sc-staleness.green{background:#f0fdf4;color:#15803d}
+.sc-next-action{font-size:.73rem;color:#64748b;border-top:1px solid #f1f5f9;padding:.45rem 0 0;margin-top:.35rem}
+.sc-next-action span{font-weight:700;color:#374151}
+.sc-tasks{font-size:.7rem;color:#94a3b8;margin-top:.25rem}
+
+.sc-footer{display:flex;justify-content:space-between;align-items:center;padding:.5rem .875rem;border-top:1px solid #f8fafc;background:#fafafa}
+.stage-select{border:1px solid #e2e8f0;border-radius:5px;padding:.22rem .4rem;font-size:.72rem;font-family:inherit;color:#374151;background:white;cursor:pointer}
+.stage-select:focus{outline:none;border-color:var(--primary,#2563eb)}
+
+/* Empty / no-data states */
+.empty-state{text-align:center;padding:3rem 1.5rem;color:#94a3b8}
+.empty-state h3{font-size:1.1rem;font-weight:800;color:#64748b;margin-bottom:.5rem}
+.empty-state p{font-size:.82rem;line-height:1.6;max-width:420px;margin:0 auto 1rem}
+.empty-icon{font-size:3rem;margin-bottom:.75rem}
+.link-banner{background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:.875rem 1.125rem;margin-bottom:1rem;display:flex;align-items:center;gap:.75rem;font-size:.8rem;color:#1d4ed8}
+.link-banner strong{font-weight:800}
+
+/* Add supplier inline */
+.add-row{background:white;border-radius:9px;border:2px dashed #d1d5db;padding:1rem;display:none}
+.add-row.open{display:block}
+.add-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.625rem;margin-bottom:.625rem}
+.add-input,.add-select{border:1px solid #d1d5db;border-radius:6px;padding:.4rem .6rem;font-size:.8rem;font-family:inherit;width:100%}
+.add-input:focus,.add-select:focus{outline:none;border-color:var(--primary,#2563eb)}
+
+/* Toast */
+.toast{position:fixed;bottom:1.25rem;left:50%;transform:translateX(-50%) translateY(4rem);background:#1e293b;color:white;padding:.5rem 1.1rem;border-radius:8px;font-size:.78rem;font-weight:500;z-index:9999;transition:transform .22s;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:200;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:white;border-radius:12px;width:480px;max-width:95vw;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,.18)}
+.modal-head{padding:1rem 1.25rem .875rem;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center}
+.modal-title{font-size:.95rem;font-weight:800}
+.modal-body{padding:1.125rem 1.25rem}
+.modal-field{display:flex;flex-direction:column;gap:.3rem;margin-bottom:.75rem}
+.modal-label{font-size:.74rem;font-weight:600;color:#374151}
+.modal-input,.modal-select,.modal-textarea{border:1px solid #d1d5db;border-radius:7px;padding:.45rem .7rem;font-size:.82rem;font-family:inherit;width:100%}
+.modal-input:focus,.modal-select:focus,.modal-textarea:focus{outline:none;border-color:var(--primary,#2563eb);box-shadow:0 0 0 3px rgba(37,99,235,.1)}
+.modal-footer{padding:.875rem 1.25rem;border-top:1px solid #e2e8f0;display:flex;justify-content:flex-end;gap:.5rem}
+
+.app-footer{text-align:center;padding:.75rem;font-size:.67rem;color:#94a3b8;margin-top:2rem}
+.app-footer a{color:var(--primary,#2563eb);text-decoration:none;font-weight:600}
+
+@media(max-width:640px){
+  .supplier-grid{grid-template-columns:1fr}
+  .add-grid{grid-template-columns:1fr}
+  .stats-bar{grid-template-columns:repeat(3,1fr)}
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-left">
+    <img id="logo-img" class="header-logo" src="{{config.logoUrl}}" alt="" style="display:none">
+    <div>
+      <div class="header-company" id="hdr-company">{{config.companyName}}</div>
+      <div class="header-meta" id="hdr-meta">Supplier Response Dashboard</div>
+    </div>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-ghost btn-sm" onclick="refreshData()">↻ Refresh</button>
+    <button class="btn btn-white btn-sm" onclick="exportCSV()">📊 Export CSV</button>
+    <button class="btn btn-white btn-sm" onclick="openAddModal()">+ Add Supplier</button>
+  </div>
+</header>
+
+<div class="container">
+  <div id="link-banner-wrap"></div>
+  <div id="stats-bar" class="stats-bar"></div>
+  <div class="filter-bar">
+    <span class="filter-label">Filter:</span>
+    <input type="text" class="search-input" id="f-search" placeholder="Search supplier..." oninput="render()">
+    <select class="filter-select" id="f-stage" onchange="render()">
+      <option value="">All stages</option>
+      <option value="draft">Draft</option>
+      <option value="sent">Sent</option>
+      <option value="awaiting_reply">Awaiting Reply</option>
+      <option value="replied">Replied</option>
+      <option value="action_needed">Action Needed</option>
+      <option value="confirmed">Confirmed</option>
+      <option value="blocked">Blocked</option>
+      <option value="done">Done</option>
+    </select>
+    <select class="filter-select" id="f-category" onchange="render()">
+      <option value="">All categories</option>
+      <option>Venue</option><option>Catering</option><option>AV / Sound</option>
+      <option>Signage</option><option>Furniture / Stands</option><option>Logistics / Transport</option>
+      <option>Security</option><option>Cleaning</option><option>Other</option>
+    </select>
+    <select class="filter-select" id="f-alert" onchange="render()">
+      <option value="">All suppliers</option>
+      <option value="red">Red alerts only</option>
+      <option value="amber">Amber alerts only</option>
+      <option value="urgent">Red + Amber</option>
+    </select>
+    <button class="btn btn-secondary btn-sm" onclick="clearFilters()">✕ Clear</button>
+  </div>
+  <div id="supplier-grid" class="supplier-grid"></div>
+  <div id="empty-state"></div>
+</div>
+
+<!-- Add/Edit Supplier Modal -->
+<div class="modal-overlay" id="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="modal-title">Add Supplier</div>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-field"><label class="modal-label">Supplier / Company Name *</label><input class="modal-input" id="m-name" placeholder="e.g. Audio Pro Ltd"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.625rem">
+        <div class="modal-field"><label class="modal-label">Category</label>
+          <select class="modal-select" id="m-category">
+            <option>Venue</option><option>Catering</option><option>AV / Sound</option>
+            <option>Signage</option><option>Furniture / Stands</option><option>Logistics / Transport</option>
+            <option>Security</option><option>Cleaning</option><option>Other</option>
+          </select>
+        </div>
+        <div class="modal-field"><label class="modal-label">Stage</label>
+          <select class="modal-select" id="m-stage">
+            <option value="draft">Draft</option><option value="sent">Sent</option>
+            <option value="awaiting_reply">Awaiting Reply</option><option value="replied">Replied</option>
+            <option value="action_needed">Action Needed</option><option value="confirmed">Confirmed</option>
+            <option value="blocked">Blocked</option><option value="done">Done</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.625rem">
+        <div class="modal-field"><label class="modal-label">Contact Name</label><input class="modal-input" id="m-contact" placeholder="Jane Smith"></div>
+        <div class="modal-field"><label class="modal-label">Contact Email</label><input type="email" class="modal-input" id="m-email" placeholder="jane@supplier.com"></div>
+      </div>
+      <div class="modal-field"><label class="modal-label">Next Action</label><input class="modal-input" id="m-nextAction" placeholder="e.g. Chase contract by Friday"></div>
+      <div class="modal-field"><label class="modal-label">Notes</label><textarea class="modal-textarea" id="m-notes" rows="3" placeholder="Any relevant context..."></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="modal-save-btn" onclick="saveSupplier()">Add Supplier</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="app-footer">Powered by <a href="https://eventhive.io" target="_blank">EventHive</a></div>
+
+<script>
+const EVENTHIVE_CONFIG = {};
+
+const cfg = {
+    companyName:         EVENTHIVE_CONFIG.companyName         || 'My Event Company',
+    primaryColor:        EVENTHIVE_CONFIG.primaryColor        || '#2563eb',
+    logoUrl:             EVENTHIVE_CONFIG.logoUrl              || '',
+    eventName:           EVENTHIVE_CONFIG.eventName           || '',
+    eventDate:           EVENTHIVE_CONFIG.eventDate           || '',
+    amberThresholdHours: EVENTHIVE_CONFIG.amberThresholdHours || 48,
+    redThresholdHours:   EVENTHIVE_CONFIG.redThresholdHours   || 72
+};
+
+const STAGE_LABELS = {
+    draft:'Draft', sent:'Sent', awaiting_reply:'Awaiting Reply', replied:'Replied',
+    action_needed:'Action Needed', confirmed:'Confirmed', blocked:'Blocked', done:'Done'
+};
+
+let opsKey = '';
+let data = { suppliers: [], tasks: [] };
+let editingId = null;
+let currentMode = 'browser'; // 'hosted' | 'browser'
+let _apiBase = null;
+
+function slugify(s){ return (s||'default').replace(/\W+/g,'_').toLowerCase(); }
+function esc(v){ if(v==null)return''; return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function uid(){ return 'sup_'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
+
+// ─── Hosted API helpers ────────────────────────────────────────────────────
+async function _apiJson(url, opts={}) {
+    const res = await fetch(url, {
+        credentials: 'include',
+        headers: opts.body ? { 'Content-Type': 'application/json' } : {},
+        ...opts
+    });
+    if (!res.ok) throw new Error('API ' + res.status);
+    if (opts.method === 'DELETE') return null;
+    return res.json();
+}
+
+async function hostedLoadSuppliers() {
+    const recs = await _apiJson(_apiBase + '/suppliers');
+    data.suppliers = recs.map(r => ({
+        id: r.id, _hostedId: r.id,
+        name: r.company || r.name || '',
+        category: r.category || 'Other',
+        stage: r.stage || 'draft',
+        contactName: (r.contacts && r.contacts[0] && r.contacts[0].name) || '',
+        contactEmail: (r.contacts && r.contacts[0] && r.contacts[0].email) || '',
+        phone: (r.contacts && r.contacts[0] && r.contacts[0].phone) || '',
+        nextAction: r.nextAction ? { text: r.nextAction, dueDate: r.nextActionDue || null, history: [] } : { text: '', dueDate: null, history: [] },
+        notes: r.notes || '',
+        createdAt: r._createdAt || new Date().toISOString(),
+        updatedAt: r._updatedAt || new Date().toISOString(),
+        source: 'supplier-dashboard'
+    }));
+}
+
+async function hostedSaveSupplier(s) {
+    if (currentMode !== 'hosted') return;
+    const payload = {
+        company: s.name || '',
+        category: s.category || 'Other',
+        stage: s.stage || 'draft',
+        contacts: [{ name: s.contactName||'', email: s.contactEmail||'', phone: s.phone||'', isPrimary: true }],
+        notes: s.notes || '',
+        nextAction: s.nextAction?.text || null,
+        nextActionDue: s.nextAction?.dueDate || null,
+        source: 'supplier-dashboard'
+    };
+    try {
+        if (s._hostedId) {
+            await _apiJson(_apiBase + '/suppliers/' + s._hostedId, { method: 'PUT', body: JSON.stringify(payload) });
+        } else {
+            const rec = await _apiJson(_apiBase + '/suppliers', { method: 'POST', body: JSON.stringify(payload) });
+            if (rec && rec.id) s._hostedId = rec.id;
+        }
+    } catch(e) { console.warn('hostedSaveSupplier failed:', e); showToast('⚠ Could not save to EventHive'); }
+}
+
+async function hostedDeleteSupplier(s) {
+    if (currentMode !== 'hosted' || !s._hostedId) return;
+    try { await _apiJson(_apiBase + '/suppliers/' + s._hostedId, { method: 'DELETE' }); }
+    catch(e) { console.warn('hostedDeleteSupplier failed:', e); }
+}
+
+// ─── Load / Save ──────────────────────────────────────────────────────────
+async function loadData(){
+    if (currentMode === 'hosted') {
+        try { await hostedLoadSuppliers(); } catch(e) { console.error('hostedLoadSuppliers failed:', e); }
+        return;
+    }
+    if(!opsKey) return;
+    const raw = localStorage.getItem(opsKey);
+    if(!raw) return;
+    try {
+        const parsed = JSON.parse(raw);
+        data.suppliers = parsed.suppliers || [];
+        data.tasks = parsed.tasks || [];
+    } catch{}
+}
+function saveData(){
+    if (currentMode === 'hosted') return; // per-record saves handle persistence
+    if(!opsKey) return;
+    const existing = localStorage.getItem(opsKey);
+    let full = {};
+    if(existing){ try{ full = JSON.parse(existing); }catch{} }
+    full.suppliers = data.suppliers;
+    try{ localStorage.setItem(opsKey, JSON.stringify(full)); }
+    catch(e){ showToast('⚠ Storage full'); }
+}
+
+// ─── Staleness ────────────────────────────────────────────────────────────
+function getStaleness(supplier){
+    if(supplier.stage !== 'awaiting_reply' && supplier.stage !== 'sent') return null;
+    const updated = supplier.updatedAt || supplier.createdAt;
+    if(!updated) return null;
+    const hours = (Date.now() - new Date(updated).getTime()) / 3600000;
+    if(hours >= cfg.redThresholdHours) return { level:'red', hours: Math.round(hours) };
+    if(hours >= cfg.amberThresholdHours) return { level:'amber', hours: Math.round(hours) };
+    return { level:'green', hours: Math.round(hours) };
+}
+
+function hoursLabel(h){
+    if(h < 24) return h+'h';
+    return Math.round(h/24)+'d';
+}
+
+// ─── Stats ────────────────────────────────────────────────────────────────
+function renderStats(){
+    const s = data.suppliers;
+    const total = s.length;
+    const confirmed = s.filter(x=>x.stage==='confirmed'||x.stage==='done').length;
+    const awaiting = s.filter(x=>x.stage==='awaiting_reply');
+    const redCount = awaiting.filter(x=>{const st=getStaleness(x);return st&&st.level==='red';}).length;
+    const amberCount = awaiting.filter(x=>{const st=getStaleness(x);return st&&st.level==='amber';}).length;
+    const blocked = s.filter(x=>x.stage==='blocked').length;
+    const actionNeeded = s.filter(x=>x.stage==='action_needed').length;
+
+    const cards = [
+        {value:total,label:'Total Suppliers',cls:'neutral',filter:''},
+        {value:confirmed,label:'Confirmed',cls:'ok',filter:'confirmed'},
+        {value:awaiting.length,label:'Awaiting Reply',cls:redCount>0?'alert-red':amberCount>0?'alert-amber':'neutral',filter:'awaiting_reply'},
+        {value:redCount,label:'Red — Overdue',cls:'alert-red',filter:'red'},
+        {value:amberCount,label:'Amber — Slow',cls:'alert-amber',filter:'amber'},
+        {value:blocked+actionNeeded,label:'Needs Action',cls:blocked+actionNeeded>0?'alert-red':'neutral',filter:'urgent'}
+    ];
+
+    document.getElementById('stats-bar').innerHTML = cards.map(c=>`
+        <div class="stat-card ${c.cls}${c.value===0&&c.cls!=='neutral'?' opacity-50':''}" onclick="filterByAlert('${c.filter}')">
+            <div class="stat-value">${c.value}</div>
+            <div class="stat-label">${c.label}</div>
+        </div>`).join('');
+}
+
+// ─── Filter helpers ───────────────────────────────────────────────────────
+function filterByAlert(val){
+    document.getElementById('f-alert').value = val;
+    if(val==='confirmed'||val===''||STAGE_LABELS[val]){
+        document.getElementById('f-stage').value = val==='confirmed'?'confirmed':'';
+        document.getElementById('f-alert').value = '';
+    }
+    render();
+}
+function clearFilters(){
+    document.getElementById('f-search').value='';
+    document.getElementById('f-stage').value='';
+    document.getElementById('f-category').value='';
+    document.getElementById('f-alert').value='';
+    render();
+}
+
+// ─── Render Grid ──────────────────────────────────────────────────────────
+function render(){
+    const q = document.getElementById('f-search').value.toLowerCase();
+    const stageF = document.getElementById('f-stage').value;
+    const catF = document.getElementById('f-category').value;
+    const alertF = document.getElementById('f-alert').value;
+
+    let suppliers = [...data.suppliers];
+
+    if(q) suppliers = suppliers.filter(s=>(s.name||'').toLowerCase().includes(q)||(s.contactName||'').toLowerCase().includes(q));
+    if(stageF) suppliers = suppliers.filter(s=>s.stage===stageF);
+    if(catF) suppliers = suppliers.filter(s=>s.category===catF);
+    if(alertF==='red') suppliers = suppliers.filter(s=>{ const st=getStaleness(s);return st&&st.level==='red'; });
+    if(alertF==='amber') suppliers = suppliers.filter(s=>{ const st=getStaleness(s);return st&&st.level==='amber'; });
+    if(alertF==='urgent') suppliers = suppliers.filter(s=>{ const st=getStaleness(s);return st&&(st.level==='red'||st.level==='amber'); });
+
+    // Sort: red first, then amber, then by stage
+    const stageOrder = {action_needed:0,blocked:0,awaiting_reply:1,sent:2,replied:3,draft:4,confirmed:5,done:6};
+    suppliers.sort((a,b)=>{
+        const sa=getStaleness(a); const sb=getStaleness(b);
+        const levelOrder = {red:0,amber:1,green:2,null:3};
+        const la=levelOrder[sa?.level||'null'];
+        const lb=levelOrder[sb?.level||'null'];
+        if(la!==lb) return la-lb;
+        return (stageOrder[a.stage]||9)-(stageOrder[b.stage]||9);
+    });
+
+    const grid = document.getElementById('supplier-grid');
+    const empty = document.getElementById('empty-state');
+
+    if(!suppliers.length){
+        grid.innerHTML='';
+        if(!data.suppliers.length){
+            empty.innerHTML=`<div class="empty-state">
+                <div class="empty-icon">🤝</div>
+                <h3>No suppliers yet</h3>
+                <p>Add suppliers directly here, or open the <strong>Event Ops Tracker</strong> configured with the same event name (<strong>"${esc(cfg.eventName)}"</strong>) to import supplier data automatically.</p>
+                <button class="btn btn-primary" onclick="openAddModal()">+ Add Your First Supplier</button>
+            </div>`;
+        } else {
+            empty.innerHTML=`<div class="empty-state"><div class="empty-icon">🔍</div><h3>No suppliers match your filters</h3><button class="btn btn-secondary" onclick="clearFilters()">Clear filters</button></div>`;
+        }
+        return;
+    }
+    empty.innerHTML='';
+
+    grid.innerHTML = suppliers.map(s=>buildCard(s)).join('');
+    renderStats();
+}
+
+// ─── Build Card ───────────────────────────────────────────────────────────
+function buildCard(s){
+    const st = getStaleness(s);
+    const stLabel = STAGE_LABELS[s.stage] || s.stage || 'Draft';
+    const staleHtml = st ? `<div class="sc-staleness ${st.level}">
+        ${st.level==='red'?'🔴':st.level==='amber'?'🟡':'🟢'}
+        ${st.level==='red'?'Overdue':st.level==='amber'?'No reply':st.level==='green'?'Active':''} — ${hoursLabel(st.hours)}
+    </div>` : '';
+
+    const taskCount = data.tasks.filter(t=>t.supplierId===s.id).length;
+    const openTasks = data.tasks.filter(t=>t.supplierId===s.id && t.stage!=='done' && t.stage!=='confirmed').length;
+
+    const stageClass = s.stage || 'draft';
+    const alertClass = st?.level === 'red' ? 'red' : st?.level === 'amber' ? 'amber' : '';
+
+    return `<div class="supplier-card stage-${esc(stageClass)} ${alertClass}" id="sc-${esc(s.id)}">
+        <div class="sc-header">
+            <div>
+                <div class="sc-name">${esc(s.name||'Unnamed Supplier')}</div>
+                <div class="sc-category">${esc(s.category||'Other')}</div>
+            </div>
+            <span class="stage-badge ${esc(stageClass)}">${esc(stLabel)}</span>
+        </div>
+        <div class="sc-body">
+            ${s.contactName||s.contactEmail?`<div class="sc-contact">👤 ${esc(s.contactName||'')}${s.contactEmail?` · <a href="mailto:${esc(s.contactEmail)}" style="color:var(--primary,#2563eb)">${esc(s.contactEmail)}</a>`:''}</div>`:''}
+            ${staleHtml}
+            ${s.nextAction?.text?`<div class="sc-next-action"><span>→ Next:</span> ${esc(s.nextAction.text)}${s.nextAction.dueDate?` <span style="color:#dc2626">(by ${esc(s.nextAction.dueDate)})</span>`:''}</div>`:''}
+            ${taskCount?`<div class="sc-tasks">📋 ${openTasks} open / ${taskCount} total tasks</div>`:''}
+        </div>
+        <div class="sc-footer">
+            <select class="stage-select" onchange="updateStage('${esc(s.id)}', this.value)">
+                ${Object.entries(STAGE_LABELS).map(([v,l])=>`<option value="${v}"${s.stage===v?' selected':''}>${l}</option>`).join('')}
+            </select>
+            <div style="display:flex;gap:.3rem">
+                <button class="btn btn-secondary btn-sm" onclick="openEditModal('${esc(s.id)}')">✏</button>
+                <button class="btn btn-secondary btn-sm" style="color:#dc2626" onclick="deleteSupplier('${esc(s.id)}')">🗑</button>
+            </div>
+        </div>
+    </div>`;
+}
+
+// ─── Stage update inline ──────────────────────────────────────────────────
+function updateStage(id, newStage){
+    const s = data.suppliers.find(x=>x.id===id);
+    if(!s) return;
+    s.stage = newStage;
+    s.updatedAt = new Date().toISOString();
+    saveData();hostedSaveSupplier(s);
+    render();
+    showToast(`${s.name||'Supplier'} → ${STAGE_LABELS[newStage]||newStage}`);
+}
+
+// ─── Add / Edit Modal ──────────────────────────────────────────────────────
+function openAddModal(){
+    editingId = null;
+    document.getElementById('modal-title').textContent = 'Add Supplier';
+    document.getElementById('modal-save-btn').textContent = 'Add Supplier';
+    ['m-name','m-contact','m-email','m-nextAction','m-notes'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('m-category').value='Other';
+    document.getElementById('m-stage').value='draft';
+    document.getElementById('modal-overlay').classList.add('open');
+}
+
+function openEditModal(id){
+    const s = data.suppliers.find(x=>x.id===id);
+    if(!s) return;
+    editingId = id;
+    document.getElementById('modal-title').textContent = 'Edit Supplier';
+    document.getElementById('modal-save-btn').textContent = 'Save Changes';
+    document.getElementById('m-name').value = s.name||'';
+    document.getElementById('m-category').value = s.category||'Other';
+    document.getElementById('m-stage').value = s.stage||'draft';
+    document.getElementById('m-contact').value = s.contactName||'';
+    document.getElementById('m-email').value = s.contactEmail||'';
+    document.getElementById('m-nextAction').value = s.nextAction?.text||'';
+    document.getElementById('m-notes').value = s.notes||'';
+    document.getElementById('modal-overlay').classList.add('open');
+}
+
+function saveSupplier(){
+    const name = document.getElementById('m-name').value.trim();
+    if(!name){ alert('Supplier name is required.'); return; }
+    const now = new Date().toISOString();
+    if(editingId){
+        const s = data.suppliers.find(x=>x.id===editingId);
+        if(s){
+            s.name = name;
+            s.category = document.getElementById('m-category').value;
+            s.stage = document.getElementById('m-stage').value;
+            s.contactName = document.getElementById('m-contact').value;
+            s.contactEmail = document.getElementById('m-email').value;
+            s.nextAction = { text: document.getElementById('m-nextAction').value, dueDate: null };
+            s.notes = document.getElementById('m-notes').value;
+            s.updatedAt = now;
+        }
+        showToast('Supplier updated');
+    } else {
+        data.suppliers.push({
+            id: uid(),
+            name,
+            category: document.getElementById('m-category').value,
+            stage: document.getElementById('m-stage').value,
+            contactName: document.getElementById('m-contact').value,
+            contactEmail: document.getElementById('m-email').value,
+            phone: '',
+            nextAction: { text: document.getElementById('m-nextAction').value, dueDate: null, history: [] },
+            notes: document.getElementById('m-notes').value,
+            createdAt: now, updatedAt: now
+        });
+        showToast('Supplier added');
+    }
+    const savedSupplier = editingId ? data.suppliers.find(x=>x.id===editingId) : data.suppliers[data.suppliers.length-1];
+    saveData();if(savedSupplier)hostedSaveSupplier(savedSupplier);
+    closeModal();
+    render();
+    renderStats();
+}
+
+function deleteSupplier(id){
+    const s = data.suppliers.find(x=>x.id===id);
+    if(!s||!confirm(`Remove "${s.name}" from the dashboard?`)) return;
+    hostedDeleteSupplier(s);
+    data.suppliers = data.suppliers.filter(x=>x.id!==id);
+    saveData();
+    render();
+    renderStats();
+    showToast('Supplier removed');
+}
+
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); }
+
+// ─── Export CSV ───────────────────────────────────────────────────────────
+function exportCSV(){
+    const cols = ['Name','Category','Stage','Contact','Email','Next Action','Last Updated','Staleness'];
+    const rows = data.suppliers.map(s=>{
+        const st = getStaleness(s);
+        return [s.name||'',s.category||'',STAGE_LABELS[s.stage]||s.stage||'',s.contactName||'',s.contactEmail||'',s.nextAction?.text||'',s.updatedAt||'',st?st.level+' ('+hoursLabel(st.hours)+')':'—']
+            .map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',');
+    });
+    const blob=new Blob([[cols.join(','),...rows].join('\r\n')],{type:'text/csv'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download='supplier-dashboard-'+slugify(cfg.eventName||'event')+'.csv';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    showToast('CSV exported');
+}
+
+// ─── Refresh ──────────────────────────────────────────────────────────────
+function refreshData(){ loadData(); render(); renderStats(); showToast('Data refreshed'); }
+
+// ─── Toast ────────────────────────────────────────────────────────────────
+let _tt;
+function showToast(msg){
+    const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+    clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),2600);
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async ()=>{
+    document.documentElement.style.setProperty('--primary', cfg.primaryColor);
+    document.getElementById('hdr-company').textContent = cfg.companyName;
+    document.title = cfg.companyName + ' — Supplier Response Dashboard';
+    if(cfg.logoUrl){
+        const l=document.getElementById('logo-img');l.src=cfg.logoUrl;l.style.display='block';
+        l.onerror=()=>l.style.display='none';
+    }
+
+    opsKey = 'eventhive_event_' + slugify(cfg.eventName||'default') + '_ops';
+
+    // Detect hosted mode
+    if (EVENTHIVE_CONFIG.__hosted && EVENTHIVE_CONFIG.__apiBase) {
+        try {
+            const probe = await fetch(EVENTHIVE_CONFIG.__apiBase + '/suppliers', { credentials: 'include' });
+            if (probe.ok) { currentMode = 'hosted'; _apiBase = EVENTHIVE_CONFIG.__apiBase; }
+        } catch(e) { console.warn('Hosted mode unavailable, falling back to localStorage:', e); }
+    }
+
+    // Show link banner if event name configured
+    if(cfg.eventName){
+        document.getElementById('hdr-meta').textContent = cfg.eventName + ' — Supplier Dashboard';
+        document.getElementById('link-banner-wrap').innerHTML=`
+            <div class="link-banner">
+                🔗 <div><strong>Linked to Event Ops Tracker</strong> — Open the Ops Tracker with event name "<strong>${esc(cfg.eventName)}</strong>" to share supplier data live.</div>
+            </div>`;
+    }
+
+    await loadData();
+
+    // If no suppliers but there are tasks with supplier info, synthesise supplier list
+    if(data.suppliers.length === 0 && data.tasks.length > 0){
+        const supplierMap = {};
+        data.tasks.forEach(t=>{
+            const key = (t.assignee||t.category||'Other').trim();
+            if(key && !supplierMap[key]){
+                supplierMap[key] = {
+                    id: uid(), name: t.assignee||key, category: t.category||'Other',
+                    stage: t.stage||'draft', contactName:'', contactEmail:'',
+                    nextAction:{text:'',dueDate:null,history:[]}, notes:'',
+                    createdAt: t.createdAt||new Date().toISOString(),
+                    updatedAt: t.updatedAt||new Date().toISOString()
+                };
+            }
+        });
+        // Only auto-synthesise if we got meaningful names
+        const synth = Object.values(supplierMap).filter(s=>s.name&&s.name.length>2);
+        if(synth.length > 0){
+            data.suppliers = synth;
+            saveData();
+        }
+    }
+
+    render();
+    renderStats();
+
+    // Auto-refresh every 30s when Ops Tracker might update
+    setInterval(()=>{ loadData(); render(); renderStats(); }, 30000);
+});
+</script>
+</body>
+</html>
